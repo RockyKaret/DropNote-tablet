@@ -184,14 +184,19 @@ const SETUP = {
     letterSize: 1                        // height of the letter, as a part of the note
   },
 
-  fullPage: {                           // the Full page button: only the music, to play from
+  fullPage: {                           // the Play view button: only the music, to play from
+    sizes: [0.6, 0.8, 1, 1.25, 1.5, 1.75, 2, 2.5],      // the steps of its - and + buttons. At 100% a line of music is as wide as the screen; larger than that, it is cut at a bar line and goes on underneath
+    sheetSize: 1,                       // the size of PDF sheet music the first time; after that the app remembers
+    blobSize: 1,                        // the same for blob songs and Bars and time
+    margin: 6,                          // white left and right of the music, in pixels
+    between: 10,                        // white between two lines of music, in pixels
+    shrink: 0.6,                        // a line that is higher than the screen is made smaller to fit, but not smaller than this part of its size
+    overlap: 0.35,                      // a page that cannot be cut into lines, such as a scan: how much of the screen you see again after a turn, so that nothing is lost
     wholeScreen: true,                  // also hides the bars of the browser and the tablet
-    screenOn: true,                     // the screen does not go off by itself while the full page is open
-    sideways: "wide",                   // with the tablet on its side: "wide" shows the page as wide as the screen, a part at a time; "two" shows two whole pages
-    overlap: 0.35,                      // "wide" only: how much of the screen you see again after a turn, so that no staff is lost
+    screenOn: true,                     // the screen does not go off by itself while Play view is open
     backPart: 0.33,                     // a tap on this part of the screen, on the left, goes back; the rest turns to the next page
     swipe: 50,                          // a finger that moves this far sideways turns the page, in pixels
-    hint: "Tap the right side to turn the page, the left side to go back",
+    hint: "Tap the right side to turn the page, the left side to go back. Exit is at the bottom.",
     hintTime: 4000                      // how long that stays on the screen, in milliseconds
   },
 

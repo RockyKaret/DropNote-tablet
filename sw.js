@@ -1,9 +1,9 @@
 /* DropNote – keeps the app itself on the tablet, so that it opens without internet. Only used when DropNote comes from a web address.
    Your songs and PDFs are not here: the browser keeps those separately, and nothing in this file touches them.
    tools/tablet-copy.mjs puts a new version in the line below each time the app has changed. The tablet then fetches everything again. */
-const VERSION = "732d2f16addd";
+const VERSION = "3f99e2388090";
 const FILES = ["./", "manifest.webmanifest", "DropNote.svg", "Icons/icon-192.png", "Icons/icon-512.png", "Icons/icon-full.png", "fonts/Figtree.woff2",
-  "setup.js", "music.js", "symbols.js", "sound.js", "options.js", "songfile.js", "readsheet.js", "shiftsheet.js", "pdfpage.js", "pdfreader.js", "fullpage.js", "app.js", "offline.js"];
+  "setup.js", "music.js", "symbols.js", "sound.js", "options.js", "songfile.js", "readsheet.js", "shiftsheet.js", "pdfpage.js", "pdfreader.js", "cutsheet.js", "fullpage.js", "app.js", "offline.js"];
 const store = "dropnote-app " + VERSION;
 
 self.addEventListener("install", e => e.waitUntil(caches.open(store).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" }))))));      // all of it, or the old version stays

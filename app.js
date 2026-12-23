@@ -790,10 +790,10 @@
     return out;
   }
 
-  function songLines(song, mode = "notes") {                   // a sheet of any song, as one picture per line, for the songs page, for printing and for the full page
+  function songLines(song, mode = "notes", look) {                 // a sheet of any song, as one picture per line, for the songs page, for printing and for Play view
     const keep = [book, page];
     book = { ...song, mode };
-    page = layout(0, true);
+    page = layout(0, true); look?.();
     const out = Array.from({ length: page.lines }, (_, l) => {
       const here = n => lineOf(placeOf(n)) === l;
       return `<svg class="line" viewBox="0 ${page.starts[l]} ${page.width} ${page.starts[l + 1] - page.starts[l]}" aria-hidden="true">${staffLine(l)}`
@@ -1879,7 +1879,6 @@
     canvas.width = Math.round(view.width); canvas.height = Math.round(view.height);
     try { await PdfFile.paint(p, shift, canvas, view); } catch (e) { console.warn(e); }
   }
-  function pageInto(el, p, box, i, shift, width) { el.innerHTML = pageHtml(p, box, i, shift); paintPage(el, p, box, shift, width); }
   async function drawPdf() {
     const P = book.pdf, S = SETUP.pdf, holder = $("pdfpages");
     drawRemark();
@@ -1889,7 +1888,7 @@
     $("pdfletters").parentElement.hidden = $("pdfsigns").hidden = ready && !count;
     document.body.classList.toggle("noletters", !P.letters);
     $("pdfsize").textContent = Math.round(P.size * 100) + "%"; $("pdfless").disabled = at === 0; $("pdfmore").disabled = at === S.sizes.length - 1;
-    $("pdfprint").disabled = $("fullpage").disabled = !ready; $("pdfagain").hidden = pdf.state !== "missing" && pdf.state !== "wrong";
+    $("pdfprint").disabled = !ready; $("fullpage").disabled = !ready || opening; $("pdfagain").hidden = pdf.state !== "missing" && pdf.state !== "wrong";
     $("pdfnote").textContent = pdf.state === "busy" ? "Reading the sheet ..." : pdf.state === "missing" ? "The PDF of this song is not in this browser." : pdf.state === "wrong" ? "The PDF of this song could not be opened."
       : count ? `${count} notes read.` : "No notes could be read, so there are no letters. This PDF is probably a scan, which is only a picture.";
     drawPlace(ready);
@@ -1921,18 +1920,62 @@
   });
   $("pdfprint").addEventListener("click", () => print());
 
-  /* ---- the full page, to play from ---- */
-  $("fullpage").addEventListener("click", () => {
-    const after = () => { draw(); $("fullpage").focus({ preventScroll: true }); };
-    if (!book.pdf) {
-      closeChord(true); closeMenu(); stopSong();
-      const lines = songLines(book, book.mode).map(line => { const [, , w, h] = line.match(/viewBox="([^"]+)"/)[1].split(" ").map(Number); return { ratio: h / w, svg: line }; });
-      return FullPage.open({ lines }, after);
-    }
-    if (pdf.key !== book.pdf.key || pdf.state !== "ready") return;
-    const shift = shiftNow();
-    FullPage.open({ pages: pdf.pages.map((p, i) => { const box = p.page.getViewport({ scale: 1 }); return { ratio: box.height / box.width, draw: (el, width) => pageInto(el, p, box, i, shift, width) }; }) }, after);
+  /* ---- Play view ---- */
+  let opening = false;
+  $("fullpage").addEventListener("click", async () => {
+    const after = () => { draw(); $("fullpage").focus({ preventScroll: true }); }, name = book.pdf ? "sheetSize" : "blobSize", item = allOptions.find(o => o.path === "fullPage." + name);
+    const view = { size: SETUP.fullPage[name], sizes: SETUP.fullPage.sizes, keepSize: size => setOption(item, String(size)) };
+    if (!book.pdf) { closeChord(true); closeMenu(); stopSong(); return FullPage.open({ ...view, blocks: lineBlocks(book) }, after); }
+    if (opening || pdf.key !== book.pdf.key || pdf.state !== "ready") return;
+    const song = book; opening = true; $("fullpage").disabled = true; $("pdfnote").textContent = "Opening Play view ...";
+    await new Promise(done => setTimeout(done, 30));           // so that this is seen
+    try { const blocks = await pageBlocks(shiftNow()); if (book === song && !showSongs && !showSetup) FullPage.open({ ...view, blocks }, after); } catch (e) { console.warn(e); }
+    opening = false; if (!FullPage.isOpen()) draw();
   });
+  function lineBlocks(song) {                                  // a blob song may be cut at every place, and Bars and time at a bar line
+    const cuts = [], lines = songLines(song, song.mode, () => { for (let col = 1; col < page.perLine; col++) cuts.push(page.barX(col)); });
+    return lines.map(line => {
+      const [x0, y0, w, h] = line.match(/viewBox="([^"]+)"/)[1].split(" ").map(Number);
+      return { x0, x1: x0 + w, y0, y1: y0 + h, full: w, staff: true, bars: cuts, draw: (el, part) => { el.innerHTML = line.replace(/viewBox="[^"]+"/, `viewBox="${part.x0} ${part.y0} ${part.x1 - part.x0} ${part.y1 - part.y0}"`); } };
+    });
+  }
+  /* A PDF: its pages are looked at once, to find the lines of music. In a block, 1 is a pixel of the page at the scale LOOK. */
+  let looked = null;                                           // { mark, blocks }
+  async function pageBlocks(shift) {
+    const mark = [book.pdf.key, book.pdf.signs, N.letters.join(), C.head, C.letter, JSON.stringify(shift || 0)].join("|");
+    if (looked?.mark === mark) return looked.blocks;
+    const LOOK = 1200, pages = [], canvas = document.createElement("canvas"), middle = list => list.sort((a, b) => a - b)[list.length >> 1];
+    for (const [i, p] of pdf.pages.entries()) {
+      const box = p.page.getViewport({ scale: 1 }), k = LOOK / box.width, view = p.page.getViewport({ scale: k }), moved = shift ? PdfFile.shifted(p, shift) : p, [ox, oy] = box.convertToViewportPoint(0, 0);
+      canvas.width = LOOK; canvas.height = Math.round(view.height);
+      await PdfFile.paint(p, shift, canvas, view);
+      const notes = moved.notes.map(n => ({ x: (ox + n.x) * k, y: (oy - n.y) * k, w: n.w * k })), gap = (middle(moved.notes.map(n => n.gap)) || 5) * k;
+      const found = cutSheet(canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, gap, notes);
+      pages.push({ ...found, i, p, box, k, gap, high: canvas.height, letters: lettersOn(moved, box) });
+    }
+    canvas.width = canvas.height = 0;
+    const some = pages.filter(q => q.blocks.length), x0 = Math.max(0, Math.min(...some.map(q => q.left - q.gap * 0.4))), x1 = Math.min(LOOK, Math.max(...some.map(q => q.right + q.gap * 0.4)));       // the same for every page, so the notes are as large everywhere
+    let last = null, line = Promise.resolve();                 // last = { i, scale, canvas }: the page that was drawn last, because the next part is mostly on the same one
+    const paint = (q, part, scale, gone, el) => line = line.then(async () => {
+      if (gone()) return;
+      const sharp = Math.min(3200 / LOOK, scale * Math.max(1.5, devicePixelRatio || 1));
+      if (last?.i !== q.i || last.sharp !== sharp) {
+        const big = last?.canvas || document.createElement("canvas"), view = q.p.page.getViewport({ scale: q.k * sharp }); last = null;
+        big.width = Math.round(view.width); big.height = Math.round(view.height); await PdfFile.paint(q.p, shift, big, view); last = { i: q.i, sharp, canvas: big };
+      }
+      const c = el.querySelector("canvas"), w = part.x1 - part.x0, h = part.y1 - part.y0;
+      c.width = Math.round(w * sharp); c.height = Math.round(h * sharp); c.getContext("2d").drawImage(last.canvas, part.x0 * sharp, part.y0 * sharp, w * sharp, h * sharp, 0, 0, c.width, c.height);
+    }).catch(e => { last = null; console.warn(e); });
+    const blocks = some.flatMap(q => q.blocks.map((b, n) => {
+      const room = Math.min(q.gap, n ? (b.top - q.blocks[n - 1].bottom) / 2 : b.top), under = Math.min(q.gap, n < q.blocks.length - 1 ? (q.blocks[n + 1].top - b.bottom) / 2 : q.high - b.bottom), u = q.k / 10;       // a letter is a little higher than the note under it
+      return { x0, x1, y0: b.top - room, y1: b.bottom + under, full: x1 - x0, staff: b.staff, joins: b.joins, bars: b.bars, draw: (el, part, scale, gone) => {
+        el.innerHTML = `<canvas role="img" aria-label="Page ${q.i + 1}"></canvas><svg class="over" viewBox="${part.x0 / u} ${part.y0 / u} ${(part.x1 - part.x0) / u} ${(part.y1 - part.y0) / u}" preserveAspectRatio="none" aria-hidden="true">${q.letters}</svg>`;
+        paint(q, part, scale, gone, el);
+      } };
+    }));
+    looked = { mark, blocks };
+    return blocks;
+  }
 
   /* ---- the folder on the computer where every PDF sheet is stored as well, under the name of the song ---- */
   let folder = null, folderBusy = false, folderAgain = false;  // folder = { handle, name: as shown, files: { pdf key, or song id of a transposed copy: record }, state: "asking" | "saving" | "saved" | "trouble", text }
