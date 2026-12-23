@@ -191,12 +191,12 @@ const SETUP = {
     margin: 6,                          // white left and right of the music, in pixels
     between: 10,                        // white between two lines of music, in pixels
     shrink: 0.6,                        // a line that is higher than the screen is made smaller to fit, but not smaller than this part of its size
-    overlap: 0.35,                      // a page that cannot be cut into lines, such as a scan: how much of the screen you see again after a turn, so that nothing is lost
+    overlap: 0.35,                      // a tap scrolls line by line. Something higher than the screen, such as a scan, moves by a screen less this part of it
+    ahead: 1,                           // how many screens above and below are drawn before you get there
     wholeScreen: true,                  // also hides the bars of the browser and the tablet
     screenOn: true,                     // the screen does not go off by itself while Play view is open
-    backPart: 0.33,                     // a tap on this part of the screen, on the left, goes back; the rest turns to the next page
-    swipe: 50,                          // a finger that moves this far sideways turns the page, in pixels
-    hint: "Tap the right side to turn the page, the left side to go back. Exit is at the bottom.",
+    backPart: 0.33,                     // a tap on this part of the screen, on the left, goes back; the rest moves on
+    hint: "Scroll with your finger, or tap: the right side moves on, the left side goes back",
     hintTime: 4000                      // how long that stays on the screen, in milliseconds
   },
 

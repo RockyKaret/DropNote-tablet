@@ -1963,12 +1963,13 @@
         const big = last?.canvas || document.createElement("canvas"), view = q.p.page.getViewport({ scale: q.k * sharp }); last = null;
         big.width = Math.round(view.width); big.height = Math.round(view.height); await PdfFile.paint(q.p, shift, big, view); last = { i: q.i, sharp, canvas: big };
       }
-      const c = el.querySelector("canvas"), w = part.x1 - part.x0, h = part.y1 - part.y0;
+      const c = el.querySelector("canvas"); if (!c) return;    // scrolled away in the meantime
+      const w = part.x1 - part.x0, h = part.y1 - part.y0;
       c.width = Math.round(w * sharp); c.height = Math.round(h * sharp); c.getContext("2d").drawImage(last.canvas, part.x0 * sharp, part.y0 * sharp, w * sharp, h * sharp, 0, 0, c.width, c.height);
     }).catch(e => { last = null; console.warn(e); });
     const blocks = some.flatMap(q => q.blocks.map((b, n) => {
       const room = Math.min(q.gap, n ? (b.top - q.blocks[n - 1].bottom) / 2 : b.top), under = Math.min(q.gap, n < q.blocks.length - 1 ? (q.blocks[n + 1].top - b.bottom) / 2 : q.high - b.bottom), u = q.k / 10;       // a letter is a little higher than the note under it
-      return { x0, x1, y0: b.top - room, y1: b.bottom + under, full: x1 - x0, staff: b.staff, joins: b.joins, bars: b.bars, draw: (el, part, scale, gone) => {
+      return { x0, x1, y0: b.top - room, y1: b.bottom + under, full: x1 - x0, staff: b.staff, bars: b.bars, draw: (el, part, scale, gone) => {
         el.innerHTML = `<canvas role="img" aria-label="Page ${q.i + 1}"></canvas><svg class="over" viewBox="${part.x0 / u} ${part.y0 / u} ${(part.x1 - part.x0) / u} ${(part.y1 - part.y0) / u}" preserveAspectRatio="none" aria-hidden="true">${q.letters}</svg>`;
         paint(q, part, scale, gone, el);
       } };
